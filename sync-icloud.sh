@@ -1789,6 +1789,27 @@ synology_photos_app_fix()
    IFS="${OLDIFS}"
 }
 
+qnap_media_index_fix()
+{
+    local sync_log="/tmp/icloudpd/icloudpd_sync.log"
+    #需要将/usr/local/medialibrary/bin/mymediadbcmd映射为/mymediadbcmd
+    local mymediadbcmd="/mymediadbcmd"
+
+    [ ! -f "${sync_log}" ] && return 0
+    [ ! -x "${mymediadbcmd}" ] && return 0
+
+    local media_regex='\.(bmp|jpe?g|png|gif|tiff?|tga|webp|heic|heif|mov|mp4|m4v|avi|mkv|mpe?g|ts|3gp|wmv|asf|flv|webm|mp3|flac|aac|ogg|wav|aiff?|m4a)$'
+
+    while IFS= read -r media_file; do
+        [ -f "${media_file}" ] && "${mymediadbcmd}" createfile "${media_file}" >/dev/null 2>&1
+    done < <(
+        grep -E "(Downloaded|Downloading) /" "${sync_log}" \
+        | grep -iE "${media_regex}" \
+        | sed -E 's/.*(Downloaded|Downloading) //' \
+        | sort -u
+    )
+}
+
 convert_all_heic_files()
 {
    IFS=$'\n'
@@ -2678,6 +2699,10 @@ synchronise_user()
                if [ "${synology_photos_app_fix}" = "true" ]
                then
                   synology_photos_app_fix
+               fi
+               if [ "${qnap_media_index_fix}" = "true" ]
+               then
+                  qnap_media_index_fix
                fi
                if [ "${convert_heic_to_jpeg}" != "false" ]
                then

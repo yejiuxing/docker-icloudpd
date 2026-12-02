@@ -147,6 +147,9 @@ write_variable prowl_api_key
 write_variable pushover_sound
 write_variable pushover_token
 write_variable pushover_user
+# 设置为 true 时，每次同步完成后自动调用 mymediadbcmd createfile
+# 为新增的媒体文件建立媒体库索引
+write_variable qnap_media_index_fix false
 write_variable reauth_notification_interval
 write_variable recent_only
 write_variable set_exif_datetime false
