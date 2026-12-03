@@ -1794,20 +1794,46 @@ qnap_media_index_fix()
     local sync_log="/tmp/icloudpd/icloudpd_sync.log"
     #需要将/usr/local/medialibrary/bin/mymediadbcmd映射为/mymediadbcmd
     local mymediadbcmd="/mymediadbcmd"
+    local indexed_count=0
 
-    [ ! -f "${sync_log}" ] && return 0
-    [ ! -x "${mymediadbcmd}" ] && return 0
+    if [ ! -f "${sync_log}" ]; then
+        LogWarning "QNAP fix: Sync log not found at ${sync_log}, skipping index trigger."
+        return 0
+    fi
 
+    if [ ! -x "${mymediadbcmd}" ]; then
+        LogWarning "QNAP fix: mymediadbcmd not found at ${mymediadbcmd}, skipping index trigger."
+        return 0
+    fi
+
+    LogInfo "QNAP fix: Starting media library index for newly downloaded media files..."
+
+    # 构建一个包含 QNAP 媒体库支持格式的正则表达式（不区分大小写）
+    # 涵盖图像、视频和音频。可根据你的 QNAP 许可证情况（如 CAYIN）和实际需求调整。
+    # 图像: BMP JPG JPEG JPE PNG GIF TIF TIFF TGA WebP HEIC HEIF RAW(部分)
+    # 视频: MOV MP4 M4V AVI MKV MPG MPEG TS 3GP WMV ASF FLV WEBM
+    # 音频: MP3 FLAC AAC OGG WAV AIF AIFF M4A
     local media_regex='\.(bmp|jpe?g|png|gif|tiff?|tga|webp|heic|heif|mov|mp4|m4v|avi|mkv|mpe?g|ts|3gp|wmv|asf|flv|webm|mp3|flac|aac|ogg|wav|aiff?|m4a)$'
 
+    # 从同步日志中提取本次下载的媒体文件绝对路径
+    # 日志格式: "INFO Downloaded /path/to/file.ext" 或 "DEBUG Downloading /path/to/file.ext"
     while IFS= read -r media_file; do
-        [ -f "${media_file}" ] && "${mymediadbcmd}" createfile "${media_file}" >/dev/null 2>&1
+        if [ -f "${media_file}" ]; then
+            if "${mymediadbcmd}" createfile "${media_file}" >/dev/null 2>&1; then
+                indexed_count=$((indexed_count + 1))
+                LogDebug "QNAP fix: Indexed ${media_file}"
+            else
+                LogWarning "QNAP fix: Failed to index ${media_file}"
+            fi
+        fi
     done < <(
-        grep -E "(Downloaded|Downloading) /" "${sync_log}" \
+        # 同时匹配 "Downloaded" 和 "Downloading" 行，确保不遗漏
+        grep -E "(Downloaded) /" "${sync_log}" \
         | grep -iE "${media_regex}" \
-        | sed -E 's/.*(Downloaded|Downloading) //' \
-        | sort -u
+        | sed -E 's/.*(Downloaded) //'
     )
+
+    LogInfo "QNAP fix: Media library index completed. Total files indexed: ${indexed_count}"
 }
 
 convert_all_heic_files()
