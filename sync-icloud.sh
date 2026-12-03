@@ -1795,6 +1795,7 @@ qnap_media_index_fix()
     #需要将/usr/local/medialibrary/bin/mymediadbcmd映射为/mymediadbcmd
     local mymediadbcmd="/mymediadbcmd"
     local indexed_count=0
+    log_info "1111111"
 
     if [ ! -f "${sync_log}" ]; then
         LogWarning "QNAP fix: Sync log not found at ${sync_log}, skipping index trigger."
